@@ -1,0 +1,7 @@
+Nothing should be ignored based on the provided file changes, as they only include HTML files which are source code/config files. The added and modified files (`public/frontend_old.html`, `public/frontend.html`) are standard HTML files that should be tracked in version control.
+
+Therefore, no .gitignore content is needed.
+/node_modules
+credentialsGPT
+credentials
+/actualSubmission

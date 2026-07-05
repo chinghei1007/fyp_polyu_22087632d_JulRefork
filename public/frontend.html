@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta name="x-poe-datastore-behavior" content="local_only">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://code.jquery.com https://unpkg.com https://d3js.org https://threejs.org https://cdn.plot.ly https://stackpath.bootstrapcdn.com https://maps.googleapis.com https://cdn.tailwindcss.com https://ajax.googleapis.com https://kit.fontawesome.com https://cdn.datatables.net https://maxcdn.bootstrapcdn.com https://code.highcharts.com https://tako-static-assets-production.s3.amazonaws.com https://www.youtube.com https://fonts.googleapis.com https://fonts.gstatic.com https://pfst.cf2.poecdn.net https://puc.poecdn.net https://i.imgur.com https://wikimedia.org https://*.icons8.com https://*.giphy.com https://picsum.photos https://images.unsplash.com; frame-src 'self' https://www.youtube.com https://trytako.com; child-src 'self'; manifest-src 'self'; worker-src 'self'; upgrade-insecure-requests; block-all-mixed-content;">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Activity Monitor - New CSV Format</title>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --secondary: #34495e;
+            --accent: #3498db;
+            --danger: #e74c3c;
+            --warning: #f1c40f;
+            --success: #2ecc71;
+            --bg-light: #f4f7f6;
+            --card-bg: #ffffff;
+            --text-main: #333;
+            --text-muted: #7f8c8d;
+            --shadow: 0 4px 6px rgba(0,0,0,0.1);
+            --radius: 8px;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', sans-serif; background-color: var(--bg-light); color: var(--text-main); min-height: 100vh; display: flex; flex-direction: column; }
+
+        /* Header */
+        header { background-color: var(--primary); color: white; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; box-shadow: var(--shadow); }
+        header h1 { font-size: 1.5rem; font-weight: 600; }
+
+        /* Stage Container */
+        .stage { display: none; flex: 1; padding: 1.5rem; }
+        .stage.active { display: block; }
+
+        /* Start Page Styles */
+        .start-container { max-width: 800px; margin: 2rem auto; }
+        .start-card { background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow); padding: 2rem; margin-bottom: 1.5rem; }
+        .start-card h2 { color: var(--primary); margin-bottom: 1rem; border-bottom: 2px solid var(--bg-light); padding-bottom: 0.5rem; }
+        
+        .status-row { display: flex; justify-content: space-between; padding: 0.8rem 0; border-bottom: 1px solid #eee; }
+        .status-label { color: var(--text-muted); }
+        .status-value { font-weight: 600; }
+        .status-value.available { color: var(--success); }
+        .status-value.unavailable { color: var(--danger); }
+
+        .btn { padding: 0.8rem 1.5rem; border: none; border-radius: var(--radius); cursor: pointer; font-size: 1rem; transition: background 0.2s; }
+        .btn-primary { background-color: var(--primary); color: white; }
+        .btn-primary:hover { background-color: var(--secondary); }
+        .btn-primary:disabled { background-color: #bdc3c7; cursor: not-allowed; }
+        .btn-accent { background-color: var(--accent); color: white; }
+        .btn-accent:hover { background-color: #2980b9; }
+        .btn-success { background-color: var(--success); color: white; }
+        .btn-success:hover { background-color: #27ae60; }
+
+        .sensor-config-section { margin-top: 1.5rem; }
+        .sensor-inputs { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem; margin-top: 1rem; }
+        .sensor-input-group { display: flex; flex-direction: column; }
+        .sensor-input-group label { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.3rem; }
+        .sensor-input-group input { padding: 0.5rem; border: 1px solid #ddd; border-radius: var(--radius); font-size: 0.9rem; }
+        .add-sensor-btn { margin-top: 1rem; display: inline-flex; align-items: center; gap: 0.5rem; }
+
+        /* Logs Page Styles */
+        .logs-container { display: grid; grid-template-columns: 350px 1fr; gap: 1.5rem; }
+        @media (max-width: 900px) { .logs-container { grid-template-columns: 1fr; } }
+
+        .card { background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow); padding: 1.5rem; display: flex; flex-direction: column; }
+        .card-header { font-size: 1.1rem; font-weight: 700; margin-bottom: 1rem; color: var(--secondary); border-bottom: 2px solid var(--bg-light); padding-bottom: 0.5rem; }
+
+        .date-selector { margin-bottom: 1rem; }
+        .date-selector select { width: 100%; padding: 0.8rem; border: 1px solid #ddd; border-radius: var(--radius); font-size: 1rem; }
+
+        .sensor-status { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+        .sensor-badge { padding: 0.3rem 0.8rem; border-radius: 50px; font-size: 0.85rem; background: var(--bg-light); color: var(--text-muted); }
+        .sensor-badge.active { background: var(--success); color: white; }
+
+        .status-visual { text-align: center; margin-bottom: 1rem; }
+        .status-image { width: 100%; height: 200px; object-fit: cover; border-radius: var(--radius); background-color: #eee; margin-bottom: 1rem; }
+        .status-badge { display: inline-block; padding: 0.5rem 1rem; border-radius: 50px; font-weight: bold; color: white; font-size: 1.2rem; text-transform: capitalize; }
+        .badge-active { background-color: var(--success); }
+        .badge-sitting { background-color: var(--warning); color: #333; }
+        .badge-lying { background-color: var(--danger); }
+        .status-details p { margin-bottom: 0.5rem; color: var(--text-muted); font-size: 0.9rem; }
+
+        .stat-row { display: flex; justify-content: space-between; padding: 0.8rem 0; border-bottom: 1px solid #eee; }
+        .stat-value { font-weight: 700; color: var(--primary); }
+
+        .timeline-container { flex: 1; overflow-y: auto; max-height: 600px; padding-right: 0.5rem; }
+        .timeline-item { display: flex; align-items: center; padding: 1rem; margin-bottom: 0.8rem; background: #f9f9f9; border-radius: var(--radius); border-left: 5px solid #ccc; cursor: pointer; transition: transform 0.1s; }
+        .timeline-item:hover { transform: translateX(5px); background: #f0f0f0; }
+        .timeline-item.active { border-left-color: var(--success); }
+        .timeline-item.sitting { border-left-color: var(--warning); }
+        .timeline-item.lying { border-left-color: var(--danger); }
+        .timeline-item.fall-detected { background-color: #fce4ec; border-left-color: #e91e63; }
+        .t-time { font-family: monospace; width: 150px; color: var(--text-muted); font-size: 0.9rem; }
+        .t-info { flex: 1; }
+        .t-state { font-weight: 700; text-transform: capitalize; }
+        .t-duration { font-size: 0.85rem; color: var(--text-muted); }
+
+        /* Modals */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: flex; justify-content: center; align-items: center; z-index: 1000; opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+        .modal-overlay.open { opacity: 1; pointer-events: all; }
+        .modal { background: white; width: 90%; max-width: 500px; border-radius: var(--radius); padding: 2rem; box-shadow: 0 10px 25px rgba(0,0,0,0.2); transform: translateY(20px); transition: transform 0.3s; }
+        .modal-overlay.open .modal { transform: translateY(0); }
+        .modal h2 { margin-bottom: 1rem; color: var(--primary); }
+        .modal-body { margin-bottom: 1.5rem; line-height: 1.5; }
+        .modal-close { background: var(--text-muted); color: white; border: none; padding: 0.5rem 1.5rem; border-radius: var(--radius); cursor: pointer; float: right; }
+
+        .hidden { display: none !important; }
+        .file-input-wrapper { position: relative; overflow: hidden; display: inline-block; }
+        .file-input-wrapper input[type=file] { position: absolute; left: 0; top: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Activity Monitor <span style="font-size:0.8em; font-weight:normal; opacity:0.8">| Multi-Sensor</span></h1>
+        <div id="current-time-display" style="font-family: monospace;">Loading...</div>
+    </header>
+
+    <!-- START PAGE -->
+    <div id="start-stage" class="stage active">
+        <div class="start-container">
+            <!-- Today's CSV Status -->
+            <div class="start-card">
+                <h2>Today's Data Status</h2>
+                <div class="status-row">
+                    <span class="status-label">CSV File Available:</span>
+                    <span id="today-csv-status" class="status-value unavailable">Checking...</span>
+                </div>
+                <div class="status-row">
+                    <span class="status-label">Last Modified:</span>
+                    <span id="today-csv-modified" class="status-value">--</span>
+                </div>
+                <div class="status-row">
+                    <span class="status-label">File Path:</span>
+                    <span id="today-csv-path" class="status-value">--</span>
+                </div>
+            </div>
+
+            <!-- First Time Setup -->
+            <div id="first-time-setup" class="start-card hidden">
+                <h2>Welcome! First Time Setup</h2>
+                <p style="color: var(--text-muted); margin-bottom: 1rem;">Please select the folder containing your CSV files to get started.</p>
+                <div class="file-input-wrapper btn btn-primary" style="padding: 0.8rem 1.5rem; display: inline-block;">
+                    <span>📁 Browse Folder</span>
+                    <input type="file" id="folder-picker" webkitdirectory multiple accept=".csv">
+                </div>
+            </div>
+
+            <!-- Sensor Configuration -->
+            <div class="start-card">
+                <h2>Sensor Configuration</h2>
+                <p style="color: var(--text-muted); margin-bottom: 1rem;">Define symbolic names for your sensors. These names are stored locally and used for display purposes only.</p>
+                <div id="sensor-inputs" class="sensor-inputs">
+                    <!-- Dynamic sensor inputs will be added here -->
+                </div>
+                <button class="btn btn-accent add-sensor-btn" onclick="addSensorInput()">
+                    <span>+</span> Add Sensor
+                </button>
+                <div style="margin-top: 1.5rem; display: flex; gap: 1rem;">
+                    <button class="btn btn-success" onclick="saveConfigAndProceed()">Save & Proceed to Logs</button>
+                    <button class="btn btn-primary" onclick="exportConfig()">Export Config</button>
+                </div>
+            </div>
+
+            <!-- Existing CSV Files Info -->
+            <div class="start-card">
+                <h2>Available CSV Files</h2>
+                <div id="csv-files-list">
+                    <p style="color: var(--text-muted);">No CSV files loaded yet. Please select a folder above.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- LOGS PAGE -->
+    <div id="logs-stage" class="stage">
+        <div class="logs-container">
+            <!-- Left Panel: Controls & Summary -->
+            <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+                <!-- Date Selector -->
+                <section class="card">
+                    <div class="card-header">Select Date</div>
+                    <div class="date-selector">
+                        <select id="date-select" onchange="onDateChange()">
+                            <option value="">-- Select a date --</option>
+                        </select>
+                    </div>
+                    <div id="active-sensors" class="sensor-status">
+                        <!-- Active sensor badges will appear here -->
+                    </div>
+                </section>
+
+                <!-- Current Status Card -->
+                <section class="card">
+                    <div class="card-header">Current Status</div>
+                    <div class="status-visual">
+                        <img id="status-img" src="lying.png" alt="State" class="status-image">
+                        <div id="status-badge" class="status-badge badge-active">Loading...</div>
+                    </div>
+                    <div class="status-details">
+                        <p><strong>Sensor:</strong> <span id="sensor-name">--</span></p>
+                        <p><strong>Activity Duration:</strong> <span id="state-duration">--</span></p>
+                        <p><strong>Fall Detected:</strong> <span id="fall-detected">--</span></p>
+                    </div>
+                </section>
+
+                <!-- Daily Summary Card -->
+                <section class="card">
+                    <div class="card-header">Daily Summary</div>
+                    <div class="summary-stats">
+                        <div class="stat-row">
+                            <span class="stat-label">Total Active</span>
+                            <span class="stat-value" style="color: var(--success)" id="sum-active">0m</span>
+                        </div>
+                        <div class="stat-row">
+                            <span class="stat-label">Total Sitting</span>
+                            <span class="stat-value" style="color: var(--warning)" id="sum-sitting">0m</span>
+                        </div>
+                        <div class="stat-row">
+                            <span class="stat-label">Total Lying / Fall</span>
+                            <span class="stat-value" style="color: var(--danger)" id="sum-lying">0m</span>
+                        </div>
+                    </div>
+                    <button class="btn btn-primary" style="margin-top: 1rem;" onclick="showLifestyleSummary()">Summarize Lifestyle</button>
+                    <button class="btn btn-accent" style="margin-top: 0.5rem;" onclick="goBackToStart()">← Back to Settings</button>
+                </section>
+            </div>
+
+            <!-- Right Panel: Timeline -->
+            <section class="card" style="height: fit-content;">
+                <div class="card-header">Activity Timeline (Click for details)</div>
+                <div class="timeline-container" id="timeline-list">
+                    <!-- Items injected here -->
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <!-- Modal for Activity Details -->
+    <div class="modal-overlay" id="modal-overlay">
+        <div class="modal">
+            <h2 id="modal-title">Activity Details</h2>
+            <div class="modal-body" id="modal-content">
+                <!-- Dynamic Content -->
+            </div>
+            <button class="modal-close" onclick="closeModal()">Close</button>
+        </div>
+    </div>
+
+    <script>
+        // --- Global State ---
+        let gCsvFiles = [];           // Array of {name, path, lastModified, days: Set}
+        let gSensorConfig = {};       // {sit1: "Living Room Chair", sit2: "Bedroom Chair", ...}
+        let gDayData = {};            // { "2026-03-27": [{fall, sit1, classifier, timestamp}, ...] }
+        let gAvailableDays = [];      // Sorted array of date strings
+        let gAllSensors = new Set();  // All unique sensor columns found across all CSVs
+        let gFolderHandle = null;     // For File System Access API
+
+        // --- Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            updateTimeDisplay();
+            setInterval(updateTimeDisplay, 1000);
+            
+            loadSensorConfig();
+            renderSensorInputs();
+            checkFirstTimeBoot();
+            checkTodaysCsv();
+        });
+
+        function updateTimeDisplay() {
+            const now = new Date();
+            document.getElementById('current-time-display').textContent = now.toLocaleString();
+        }
+
+        // --- LocalStorage Management ---
+        function loadSensorConfig() {
+            const saved = localStorage.getItem('sensorConfig');
+            if (saved) {
+                gSensorConfig = JSON.parse(saved);
+            } else {
+                // Default config
+                gSensorConfig = {
+                    'sit1': 'Sensor 1',
+                    'sit2': 'Sensor 2'
+                };
+            }
+        }
+
+        function saveSensorConfig() {
+            localStorage.setItem('sensorConfig', JSON.stringify(gSensorConfig));
+        }
+
+        function checkFirstTimeBoot() {
+            const isFirstTime = localStorage.getItem('hasBootedBefore') !== 'true';
+            if (isFirstTime) {
+                document.getElementById('first-time-setup').classList.remove('hidden');
+            }
+        }
+
+        function markAsBooted() {
+            localStorage.setItem('hasBootedBefore', 'true');
+        }
+
+        // --- Sensor Input Management ---
+        function renderSensorInputs() {
+            const container = document.getElementById('sensor-inputs');
+            container.innerHTML = '';
+            
+            Object.entries(gSensorConfig).forEach(([key, value]) => {
+                const group = document.createElement('div');
+                group.className = 'sensor-input-group';
+                group.innerHTML = `
+                    <label>${key}</label>
+                    <input type="text" value="${value}" onchange="updateSensorConfig('${key}', this.value)">
+                    <button onclick="removeSensor('${key}')" style="margin-top:0.3rem; padding:0.3rem; background:#e74c3c; color:white; border:none; border-radius:4px; cursor:pointer;">Remove</button>
+                `;
+                container.appendChild(group);
+            });
+        }
+
+        function addSensorInput() {
+            const sensorCount = Object.keys(gSensorConfig).filter(k => k.startsWith('sit')).length + 
+                               Object.keys(gSensorConfig).filter(k => k.startsWith('room')).length + 1;
+            const newKey = `sit${sensorCount}`;
+            gSensorConfig[newKey] = `Sensor ${sensorCount}`;
+            saveSensorConfig();
+            renderSensorInputs();
+        }
+
+        function updateSensorConfig(key, value) {
+            gSensorConfig[key] = value;
+            saveSensorConfig();
+        }
+
+        function removeSensor(key) {
+            delete gSensorConfig[key];
+            saveSensorConfig();
+            renderSensorInputs();
+        }
+
+        // --- CSV File Handling ---
+        async function checkTodaysCsv() {
+            const todayStr = new Date().toISOString().split('T')[0];
+            const statusEl = document.getElementById('today-csv-status');
+            const modifiedEl = document.getElementById('today-csv-modified');
+            const pathEl = document.getElementById('today-csv-path');
+
+            // Try to find today's CSV in the stored folder
+            const savedPath = localStorage.getItem('csvFolderPath');
+            if (!savedPath) {
+                statusEl.textContent = 'No folder selected';
+                statusEl.className = 'status-value unavailable';
+                return;
+            }
+
+            try {
+                // For security reasons, we can't directly access file system paths in browser
+                // We'll show the saved path info but actual file checking requires user interaction
+                statusEl.textContent = 'Check after folder selection';
+                statusEl.className = 'status-value';
+                pathEl.textContent = savedPath;
+            } catch (e) {
+                statusEl.textContent = 'Error checking file';
+                statusEl.className = 'status-value unavailable';
+            }
+        }
+
+        // --- Folder Picker Handler ---
+        document.getElementById('folder-picker').addEventListener('change', async (e) => {
+            const files = e.target.files;
+            if (!files || files.length === 0) return;
+
+            gCsvFiles = [];
+            gAllSensors.clear();
+
+            // Process CSV files
+            const csvFileList = Array.from(files).filter(f => f.name.endsWith('.csv'));
+            
+            for (const file of csvFileList) {
+                const csvInfo = {
+                    name: file.name,
+                    lastModified: new Date(file.lastModified).toLocaleString(),
+                    path: file.webkitRelativePath || file.name,
+                    days: new Set(),
+                    sensors: new Set(),
+                    content: null
+                };
+
+                // Read and parse the file
+                try {
+                    const text = await readFileAsText(file);
+                    csvInfo.content = text;
+                    parseCsvForMetadata(text, csvInfo);
+                } catch (err) {
+                    console.error(`Error reading ${file.name}:`, err);
+                }
+
+                gCsvFiles.push(csvInfo);
+            }
+
+            // Save folder reference
+            if (csvFileList.length > 0) {
+                const folderPath = csvFileList[0].webkitRelativePath.split('/')[0] || '.';
+                localStorage.setItem('csvFolderPath', folderPath);
+                markAsBooted();
+            }
+
+            // Update UI
+            renderCsvFilesList();
+            checkTodaysCsv();
+            
+            // Hide first-time setup if visible
+            document.getElementById('first-time-setup').classList.add('hidden');
+        });
+
+        function readFileAsText(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (e) => resolve(e.target.result);
+                reader.onerror = (e) => reject(e);
+                reader.readAsText(file);
+            });
+        }
+
+        function parseCsvForMetadata(text, csvInfo) {
+            const lines = text.trim().split('\n');
+            if (lines.length < 2) return;
+
+            const headers = lines[0].split(',').map(h => h.trim());
+            
+            // Find sensor columns (columns other than fall, classifier, timestamp)
+            headers.forEach(h => {
+                if (h !== 'fall' && h !== 'classifier' && h !== 'timestamp') {
+                    csvInfo.sensors.add(h);
+                    gAllSensors.add(h);
+                }
+            });
+
+            // Extract unique dates from timestamp column
+            const timestampIdx = headers.indexOf('timestamp');
+            if (timestampIdx === -1) return;
+
+            for (let i = 1; i < Math.min(lines.length, 1000); i++) { // Sample first 1000 rows
+                const cells = lines[i].split(',');
+                if (cells.length > timestampIdx && cells[timestampIdx].trim()) {
+                    const ts = cells[timestampIdx].trim();
+                    const datePart = ts.split('T')[0];
+                    if (datePart) {
+                        csvInfo.days.add(datePart);
+                    }
+                }
+            }
+        }
+
+        function renderCsvFilesList() {
+            const container = document.getElementById('csv-files-list');
+            if (gCsvFiles.length === 0) {
+                container.innerHTML = '<p style="color: var(--text-muted);">No CSV files found.</p>';
+                return;
+            }
+
+            let html = '<ul style="list-style: none;">';
+            gCsvFiles.forEach(csv => {
+                const sensors = Array.from(csv.sensors).join(', ') || 'None';
+                const days = Array.from(csv.days).sort().join(', ');
+                html += `
+                    <li style="padding: 0.8rem; border-bottom: 1px solid #eee;">
+                        <strong>${csv.name}</strong><br>
+                        <small style="color: var(--text-muted);">Modified: ${csv.lastModified}</small><br>
+                        <small style="color: var(--text-muted);">Sensors: ${sensors}</small><br>
+                        <small style="color: var(--text-muted);">Dates: ${days || 'N/A'}</small>
+                    </li>
+                `;
+            });
+            html += '</ul>';
+            container.innerHTML = html;
+        }
+
+        // --- Data Processing ---
+        function processAllCsvData() {
+            gDayData = {};
+            
+            gCsvFiles.forEach(csv => {
+                if (!csv.content) return;
+                
+                const lines = csv.content.trim().split('\n');
+                if (lines.length < 2) return;
+
+                const headers = lines[0].split(',').map(h => h.trim());
+                const fallIdx = headers.indexOf('fall');
+                const classifierIdx = headers.indexOf('classifier');
+                const timestampIdx = headers.indexOf('timestamp');
+                
+                if (timestampIdx === -1) return;
+
+                // Get sensor indices
+                const sensorIndices = {};
+                headers.forEach((h, idx) => {
+                    if (h !== 'fall' && h !== 'classifier' && h !== 'timestamp') {
+                        sensorIndices[h] = idx;
+                    }
+                });
+
+                for (let i = 1; i < lines.length; i++) {
+                    const cells = lines[i].split(',');
+                    const ts = cells[timestampIdx]?.trim();
+                    if (!ts) continue;
+
+                    const datePart = ts.split('T')[0];
+                    if (!datePart) continue;
+
+                    if (!gDayData[datePart]) {
+                        gDayData[datePart] = [];
+                    }
+
+                    const record = {
+                        timestamp: ts,
+                        fall: cells[fallIdx]?.trim().toUpperCase() === 'TRUE',
+                        classifier: cells[classifierIdx]?.trim() || 'nonFall',
+                        sensors: {}
+                    };
+
+                    // Read all sensor values
+                    Object.entries(sensorIndices).forEach(([sensorName, idx]) => {
+                        const val = cells[idx]?.trim();
+                        record.sensors[sensorName] = val === '/' || val === '' ? null : (val.toUpperCase() === 'TRUE');
+                    });
+
+                    gDayData[datePart].push(record);
+                }
+            });
+
+            // Sort each day's data by timestamp
+            Object.keys(gDayData).forEach(day => {
+                gDayData[day].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+            });
+
+            gAvailableDays = Object.keys(gDayData).sort();
+        }
+
+        // --- Export Config ---
+        function exportConfig() {
+            const config = {
+                sensorConfig: gSensorConfig,
+                exportedAt: new Date().toISOString(),
+                version: '1.0'
+            };
+
+            const jsonStr = JSON.stringify(config, null, 2);
+            const blob = new Blob([jsonStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'sensor_config.json';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            alert('Configuration exported! Save this file in the same folder as your CSV files.');
+        }
+
+        // --- Navigation ---
+        function saveConfigAndProceed() {
+            saveSensorConfig();
+            processAllCsvData();
+            
+            if (gAvailableDays.length === 0) {
+                alert('No valid data found in CSV files. Please check your files.');
+                return;
+            }
+
+            populateDateSelector();
+            switchStage('logs-stage');
+        }
+
+        function goBackToStart() {
+            switchStage('start-stage');
+        }
+
+        function switchStage(stageId) {
+            document.querySelectorAll('.stage').forEach(s => s.classList.remove('active'));
+            document.getElementById(stageId).classList.add('active');
+        }
+
+        // --- Date Selection ---
+        function populateDateSelector() {
+            const select = document.getElementById('date-select');
+            select.innerHTML = '<option value="">-- Select a date --</option>';
+            
+            gAvailableDays.forEach(day => {
+                const option = document.createElement('option');
+                option.value = day;
+                option.textContent = day;
+                select.appendChild(option);
+            });
+
+            // Auto-select most recent day
+            if (gAvailableDays.length > 0) {
+                select.value = gAvailableDays[gAvailableDays.length - 1];
+                onDateChange();
+            }
+        }
+
+        function onDateChange() {
+            const selectedDay = document.getElementById('date-select').value;
+            if (!selectedDay || !gDayData[selectedDay]) {
+                document.getElementById('timeline-list').innerHTML = '<p style="color: var(--text-muted);">No data for this date.</p>';
+                return;
+            }
+
+            const records = gDayData[selectedDay];
+            
+            // Determine active sensors for this day
+            const activeSensors = new Set();
+            records.forEach(r => {
+                Object.keys(r.sensors).forEach(s => {
+                    if (r.sensors[s] !== null) activeSensors.add(s);
+                });
+            });
+
+            // Update sensor badges
+            const sensorContainer = document.getElementById('active-sensors');
+            sensorContainer.innerHTML = '';
+            activeSensors.forEach(sensor => {
+                const badge = document.createElement('span');
+                badge.className = 'sensor-badge active';
+                const displayName = gSensorConfig[sensor] || sensor;
+                badge.textContent = displayName;
+                sensorContainer.appendChild(badge);
+            });
+
+            // Merge and render activities
+            const mergedActivities = mergeActivities(records);
+            renderTimeline(mergedActivities);
+            updateCurrentStatus(mergedActivities[mergedActivities.length - 1]);
+            updateSummary(mergedActivities);
+        }
+
+        // --- Activity Merging Logic ---
+        function mergeActivities(records) {
+            if (records.length === 0) return [];
+
+            const merged = [];
+            let currentGroup = null;
+
+            for (const record of records) {
+                // Determine state from classifier
+                const state = record.classifier.toLowerCase();
+                const hasAnyActiveSensor = Object.values(record.sensors).some(v => v === true);
+                
+                // For grouping: same state, same fall status, similar sensor pattern
+                const groupKey = `${state}-${record.fall}`;
+                
+                if (!currentGroup || currentGroup.key !== groupKey) {
+                    if (currentGroup) {
+                        merged.push(finalizeGroup(currentGroup));
+                    }
+                    currentGroup = {
+                        key: groupKey,
+                        state: state,
+                        fall: record.fall,
+                        startTime: record.timestamp,
+                        endTime: record.timestamp,
+                        sensors: { ...record.sensors }
+                    };
+                } else {
+                    currentGroup.endTime = record.timestamp;
+                    // Merge sensor states (OR operation)
+                    Object.entries(record.sensors).forEach(([sensor, val]) => {
+                        if (val !== null) {
+                            currentGroup.sensors[sensor] = (currentGroup.sensors[sensor] || false) || val;
+                        }
+                    });
+                }
+            }
+
+            if (currentGroup) {
+                merged.push(finalizeGroup(currentGroup));
+            }
+
+            return merged;
+        }
+
+        function finalizeGroup(group) {
+            const startMs = new Date(group.startTime).getTime();
+            const endMs = new Date(group.endTime).getTime();
+            const durationMs = Math.max(endMs - startMs, 2000); // Minimum 2 seconds
+
+            // Find primary active sensor
+            let primarySensor = null;
+            Object.entries(group.sensors).forEach(([sensor, isActive]) => {
+                if (isActive && !primarySensor) primarySensor = sensor;
+            });
+
+            return {
+                state: group.state,
+                fallDetected: group.fall,
+                startTime: startMs,
+                endTime: endMs,
+                durationMs: durationMs,
+                durationStr: formatMsToTime(durationMs),
+                primarySensor: primarySensor,
+                allSensors: group.sensors
+            };
+        }
+
+        function formatMsToTime(ms) {
+            const totalSeconds = Math.floor(ms / 1000);
+            if (totalSeconds < 60) return `${totalSeconds}s`;
+            const m = Math.floor(totalSeconds / 60);
+            const s = totalSeconds % 60;
+            return `${m}m ${s}s`;
+        }
+
+        // --- UI Rendering ---
+        function getImageCategory(state, fallDetected) {
+            if (state === 'nonfall') return 'nonFall';
+            if (state === 'sit') return 'sit';
+            if (fallDetected) return 'fall';
+            return 'lying';
+        }
+
+        function updateCurrentStatus(activity) {
+            if (!activity) return;
+
+            const imgEl = document.getElementById('status-img');
+            const badgeEl = document.getElementById('status-badge');
+            const sensorEl = document.getElementById('sensor-name');
+            const durEl = document.getElementById('state-duration');
+            const fallEl = document.getElementById('fall-detected');
+
+            const category = getImageCategory(activity.state, activity.fallDetected);
+            imgEl.src = 'lying.png'; // Static image for now
+            
+            badgeEl.className = 'status-badge';
+            if (activity.state === 'nonfall') {
+                badgeEl.textContent = 'Active / Standing';
+                badgeEl.classList.add('badge-active');
+            } else if (activity.state === 'sit') {
+                badgeEl.textContent = 'Sitting';
+                badgeEl.classList.add('badge-sitting');
+            } else {
+                if (activity.fallDetected) {
+                    badgeEl.textContent = 'Fall Detected';
+                } else {
+                    badgeEl.textContent = 'Lying Down';
+                }
+                badgeEl.classList.add('badge-lying');
+            }
+
+            const sensorName = activity.primarySensor ? 
+                (gSensorConfig[activity.primarySensor] || activity.primarySensor) : 'Unknown';
+            sensorEl.textContent = sensorName;
+            durEl.textContent = activity.durationStr;
+            fallEl.textContent = activity.fallDetected ? "Yes" : "No";
+            fallEl.style.color = activity.fallDetected ? "var(--danger)" : "var(--success)";
+        }
+
+        function renderTimeline(activities) {
+            const container = document.getElementById('timeline-list');
+            container.innerHTML = '';
+
+            const reversed = [...activities].reverse();
+
+            reversed.forEach(act => {
+                const item = document.createElement('div');
+                item.classList.add('timeline-item');
+                
+                if (act.state === 'nonfall') {
+                    item.classList.add('active');
+                } else if (act.state === 'sit') {
+                    item.classList.add('sitting');
+                } else {
+                    item.classList.add('lying');
+                    if (act.fallDetected) {
+                        item.classList.add('fall-detected');
+                    }
+                }
+
+                const timeStr = new Date(act.startTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+                const sensorName = act.primarySensor ? 
+                    (gSensorConfig[act.primarySensor] || act.primarySensor) : '';
+
+                let displayState = act.state;
+                if (act.state === 'lying' && act.fallDetected) {
+                    displayState = "Fall Detected";
+                }
+
+                item.innerHTML = `
+                    <div class="t-time">${timeStr}</div>
+                    <div class="t-info">
+                        <div class="t-state">${displayState} ${sensorName ? `<small>(${sensorName})</small>` : ''}</div>
+                        <div class="t-duration">Duration: ${act.durationStr}</div>
+                    </div>
+                    <div style="font-size:1.5rem; color:#ccc;">&rsaquo;</div>
+                `;
+
+                item.onclick = () => showActivityDetails(act);
+                container.appendChild(item);
+            });
+        }
+
+        function updateSummary(activities) {
+            let totalActive = 0, totalSitting = 0, totalLying = 0;
+            
+            activities.forEach(act => {
+                if (act.state === 'nonfall') totalActive += act.durationMs;
+                else if (act.state === 'sit') totalSitting += act.durationMs;
+                else totalLying += act.durationMs;
+            });
+
+            document.getElementById('sum-active').textContent = formatMsToTime(totalActive);
+            document.getElementById('sum-sitting').textContent = formatMsToTime(totalSitting);
+            document.getElementById('sum-lying').textContent = formatMsToTime(totalLying);
+        }
+
+        // --- Modals ---
+        function showActivityDetails(activity) {
+            const modal = document.getElementById('modal-overlay');
+            const title = document.getElementById('modal-title');
+            const content = document.getElementById('modal-content');
+
+            title.textContent = "Activity Details";
+            
+            let displayState = activity.state.toUpperCase();
+            if (activity.state === 'lying' && activity.fallDetected) {
+                displayState = "FALL DETECTED";
+            }
+
+            const sensorNames = Object.entries(activity.allSensors)
+                .filter(([_, v]) => v === true)
+                .map(([k]) => gSensorConfig[k] || k)
+                .join(', ') || 'None';
+
+            content.innerHTML = `
+                <p><strong>State:</strong> ${displayState}</p>
+                <p><strong>Active Sensors:</strong> ${sensorNames}</p>
+                <p><strong>Start Time:</strong> ${new Date(activity.startTime).toLocaleTimeString()}</p>
+                <p><strong>End Time:</strong> ${new Date(activity.endTime).toLocaleTimeString()}</p>
+                
+                <div style="background: #e8f6f3; padding: 10px; border-radius: 5px; border: 1px solid #d1f2eb; margin-top: 10px;">
+                    <strong style="color: var(--primary); display: block; margin-bottom: 5px;">Duration:</strong>
+                    <span style="font-size: 1.2em; font-weight:bold;">${activity.durationStr}</span>
+                </div>
+
+                <p style="margin-top:15px"><strong>Fall Detected:</strong> ${activity.fallDetected ? 'Yes' : 'No'}</p>
+            `;
+
+            modal.classList.add('open');
+        }
+
+        function showLifestyleSummary() {
+            const modal = document.getElementById('modal-overlay');
+            const title = document.getElementById('modal-title');
+            const content = document.getElementById('modal-content');
+
+            title.textContent = "Lifestyle Summary";
+            content.innerHTML = `
+                <p>Based on the data analysis for the selected date:</p>
+                <ul style="margin-left: 20px; margin-top: 10px;">
+                    <li>Review the timeline to see activity patterns throughout the day.</li>
+                    <li>Multiple sensors may report simultaneously - the system merges overlapping events.</li>
+                    <li>Fall events are highlighted in pink for quick identification.</li>
+                </ul>
+                <br>
+                <p><em>Click on any activity in the timeline to see specific details.</em></p>
+            `;
+            modal.classList.add('open');
+        }
+
+        function closeModal() {
+            document.getElementById('modal-overlay').classList.remove('open');
+        }
+
+        document.getElementById('modal-overlay').addEventListener('click', function(e) {
+            if (e.target === this) closeModal();
+        });
+
+    </script>
+</body>
+</html>

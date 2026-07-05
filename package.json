@@ -1,0 +1,21 @@
+{
+  "name": "activity-monitor",
+  "version": "1.0.0",
+  "description": "Activity Monitor with Multi-Sensor & AI",
+  "main": "newServer.js",
+  "scripts": {
+    "start": "node newServer.js",
+    "dev": "node --watch newServer.js"
+  },
+  "dependencies": {
+    "@azure-rest/ai-inference": "^1.0.0-beta.6",
+    "@azure/core-auth": "^1.10.1",
+    "cors": "^2.8.5",
+    "express": "^5.2.1",
+    "form-data": "^4.0.5",
+    "formdata-node": "^6.0.3",
+    "node-fetch": "^3.3.2",
+    "pdfkit": "^0.17.2",
+    "undici": "^7.18.2"
+  }
+}

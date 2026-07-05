@@ -1,0 +1,9 @@
+numpy
+tensorflow
+tensorflow.keras
+pandas
+scikit-learn
+matplotlib
+opencv-python
+flask
+flask-cors

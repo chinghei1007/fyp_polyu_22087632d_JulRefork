@@ -1,0 +1,5 @@
+{"timestamp":"2026-04-09T14:43:29.242Z","success":false,"error":"Telegram API error 400: Bad Request: chat not found","messageId":null,"metadata":{"alertType":"fall","timestamp":"2026-03-26T13:46:26.741Z","date":"2026-03-26","retryCount":0}}
+{"timestamp":"2026-04-09T14:47:43.419Z","success":false,"error":"Telegram API error 400: Bad Request: chat not found","messageId":null,"metadata":{"alertType":"fall","timestamp":"2026-03-26T13:46:26.741Z","date":"2026-03-26","sensor":null,"durationMs":8012,"retryCount":0}}
+{"timestamp":"2026-04-09T14:52:57.597Z","success":true,"error":null,"messageId":4,"metadata":{"alertType":"fall","timestamp":"2026-03-26T13:46:26.741Z","date":"2026-03-26","sensor":null,"durationMs":8012,"retryCount":0}}
+{"timestamp":"2026-04-09T14:57:44.668Z","success":true,"error":null,"messageId":5,"metadata":{"alertType":"fall","timestamp":"2026-03-26T13:46:26.741Z","date":"2026-03-26","sensor":null,"durationMs":8012,"retryCount":0}}
+{"timestamp":"2026-04-09T14:59:45.718Z","success":true,"error":null,"messageId":6,"metadata":{"alertType":"fall","timestamp":"2026-03-26T13:46:26.741Z","date":"2026-03-26","sensor":null,"durationMs":8012,"retryCount":0}}
